@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HR Dashboard | FUO LMS</title>
+<script>document.documentElement.setAttribute('data-theme', (localStorage.getItem('lms-theme')||'light'));</script>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main">
+      <div class="topbar" id="topbar"></div>
+
+      <div class="grid grid-4" id="stat-cards"></div>
+
+      <div class="section-title">Awaiting Final HR Approval</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Staff</th><th>Department</th><th>Leave Type</th><th>Start</th><th>End</th><th>Days</th><th></th></tr></thead>
+          <tbody id="pending-body"><tr><td colspan="7" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="decide-modal">
+    <div class="modal-box">
+      <h2>Finalize Leave Request</h2>
+      <div id="decide-details" class="muted" style="margin-bottom:14px;"></div>
+      <label for="decide-comments">Comments (optional)</label>
+      <textarea id="decide-comments"></textarea>
+      <div class="gap-8" style="justify-content:flex-end;">
+        <button class="btn btn-outline" onclick="closeDecideModal()">Close</button>
+        <button class="btn btn-danger" onclick="submitDecision('rejected')">Reject</button>
+        <button class="btn btn-primary" onclick="submitDecision('approved')">Approve</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/theme.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="hr.js"></script>
+</body>
+</html>

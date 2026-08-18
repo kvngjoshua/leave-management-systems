@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>All Leave Requests | FUO LMS</title>
+<script>document.documentElement.setAttribute('data-theme', (localStorage.getItem('lms-theme')||'light'));</script>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main">
+      <div class="topbar" id="topbar"></div>
+
+      <div class="filters card">
+        <div>
+          <label for="f-status">Status</label>
+          <select id="f-status">
+            <option value="">All</option>
+            <option value="pending_hod">Pending HOD</option>
+            <option value="pending_dean">Pending Dean</option>
+            <option value="pending_hr">Pending HR</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div>
+          <label for="f-department">Department</label>
+          <select id="f-department"><option value="">All</option></select>
+        </div>
+        <div>
+          <label for="f-type">Leave Type</label>
+          <select id="f-type"><option value="">All</option></select>
+        </div>
+        <div>
+          <label for="f-from">From</label>
+          <input type="date" id="f-from">
+        </div>
+        <div>
+          <label for="f-to">To</label>
+          <input type="date" id="f-to">
+        </div>
+        <div>
+          <button class="btn btn-primary" onclick="loadRequests()">Filter</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Staff</th><th>Department</th><th>Leave Type</th><th>Start</th><th>End</th><th>Days</th><th>Status</th><th>Applied</th><th>Document</th></tr></thead>
+          <tbody id="requests-body"><tr><td colspan="9" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/theme.js"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    const user = requireRole('hr');
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!user) return;
+      renderLayout({
+        pageTitle: 'All Leave Requests',
+        activeNav: 'requests',
+        navItems: [
+          { key: 'dashboard', href: '/hr/dashboard.html', label: 'Pending Approvals', icon: '✅' },
+          { key: 'requests', href: '/hr/all-requests.html', label: 'All Leave Requests', icon: '📋' },
+          { key: 'reports', href: '/hr/reports.html', label: 'Leave Reports', icon: '📊' },
+          { key: 'staff', href: '/hr/staff.html', label: 'Staff Directory', icon: '👥' }
+        ]
+      });
+      await loadFilters();
+      loadRequests();
+    });
+
+    async function loadFilters() {
+      const depts = await apiRequest('/departments');
+      document.getElementById('f-department').innerHTML += depts.departments.map(d => `<option value="${d.department_id}">${d.department_name}</option>`).join('');
+      const types = await apiRequest('/leave/types');
+      document.getElementById('f-type').innerHTML += types.leaveTypes.map(t => `<option value="${t.leave_type_id}">${t.type_name}</option>`).join('');
+    }
+
+    async function loadRequests() {
+      const params = new URLSearchParams();
+      const status = document.getElementById('f-status').value;
+      const department_id = document.getElementById('f-department').value;
+      const leave_type_id = document.getElementById('f-type').value;
+      const from = document.getElementById('f-from').value;
+      const to = document.getElementById('f-to').value;
+      if (status) params.set('status', status);
+      if (department_id) params.set('department_id', department_id);
+      if (leave_type_id) params.set('leave_type_id', leave_type_id);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+
+      const data = await apiRequest('/leave/all?' + params.toString());
+      const tbody = document.getElementById('requests-body');
+      tbody.innerHTML = data.requests.length
+        ? data.requests.map(r => `
+            <tr>
+              <td>${r.full_name}<div class="muted">${r.staff_id}</div></td>
+              <td>${r.department_name || '—'}</td>
+              <td>${r.type_name}</td>
+              <td>${formatDate(r.start_date)}</td>
+              <td>${formatDate(r.end_date)}</td>
+              <td>${r.days_requested}</td>
+              <td><span class="badge ${r.status}">${statusLabel(r.status)}</span></td>
+              <td>${formatDate(r.applied_at)}</td>
+              <td>${r.has_document ? `<button class="btn btn-outline btn-sm" onclick="viewDocument(${r.request_id})">View</button>` : '<span class="muted">—</span>'}</td>
+            </tr>`).join('')
+        : `<tr><td colspan="9" class="empty-state">No requests match these filters.</td></tr>`;
+    }
+  </script>
+</body>
+</html>

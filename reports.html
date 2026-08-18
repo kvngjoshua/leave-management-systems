@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leave Reports | FUO LMS</title>
+<script>document.documentElement.setAttribute('data-theme', (localStorage.getItem('lms-theme')||'light'));</script>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main">
+      <div class="topbar" id="topbar"></div>
+
+      <div class="section-title flex-between">
+        <span>University-Wide Leave Report</span>
+        <button class="btn btn-primary btn-sm" onclick="exportCsv()">⬇ Export CSV</button>
+      </div>
+
+      <div class="grid grid-3">
+        <div class="card">
+          <div class="stat-label" style="margin-bottom:10px;">By Status</div>
+          <table><tbody id="status-body"></tbody></table>
+        </div>
+        <div class="card">
+          <div class="stat-label" style="margin-bottom:10px;">By Leave Type</div>
+          <table><tbody id="type-body"></tbody></table>
+        </div>
+        <div class="card">
+          <div class="stat-label" style="margin-bottom:10px;">By Department</div>
+          <table><tbody id="dept-body"></tbody></table>
+        </div>
+      </div>
+
+      <div class="section-title">Individual Employee Report</div>
+      <div class="card">
+        <label for="employee-select">Select Employee</label>
+        <select id="employee-select"></select>
+        <button class="btn btn-primary btn-sm" onclick="loadEmployeeReport()">View Report</button>
+        <div id="employee-report" style="margin-top:20px;"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/theme.js"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    const user = requireRole('hr');
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!user) return;
+      renderLayout({
+        pageTitle: 'Leave Reports',
+        activeNav: 'reports',
+        navItems: [
+          { key: 'dashboard', href: '/hr/dashboard.html', label: 'Pending Approvals', icon: '✅' },
+          { key: 'requests', href: '/hr/all-requests.html', label: 'All Leave Requests', icon: '📋' },
+          { key: 'reports', href: '/hr/reports.html', label: 'Leave Reports', icon: '📊' },
+          { key: 'staff', href: '/hr/staff.html', label: 'Staff Directory', icon: '👥' }
+        ]
+      });
+      loadSummary();
+      loadEmployeeOptions();
+    });
+
+    async function loadSummary() {
+      const data = await apiRequest('/reports/summary');
+      document.getElementById('status-body').innerHTML = data.byStatus.length
+        ? data.byStatus.map(s => `<tr><td><span class="badge ${s.status}">${statusLabel(s.status)}</span></td><td style="text-align:right;">${s.total}</td></tr>`).join('')
+        : `<tr><td class="empty-state">No data yet.</td></tr>`;
+      document.getElementById('type-body').innerHTML = data.byType.length
+        ? data.byType.map(t => `<tr><td>${t.type_name}</td><td style="text-align:right;">${t.total}</td></tr>`).join('')
+        : `<tr><td class="empty-state">No data yet.</td></tr>`;
+      document.getElementById('dept-body').innerHTML = data.byDepartment.length
+        ? data.byDepartment.map(d => `<tr><td>${d.department_name}</td><td style="text-align:right;">${d.total}</td></tr>`).join('')
+        : `<tr><td class="empty-state">No data yet.</td></tr>`;
+    }
+
+    async function loadEmployeeOptions() {
+      const data = await apiRequest('/users');
+      document.getElementById('employee-select').innerHTML = data.users
+        .filter(u => u.role !== 'admin')
+        .map(u => `<option value="${u.user_id}">${u.full_name} (${u.staff_id}) — ${u.department_name || u.role}</option>`).join('');
+    }
+
+    async function loadEmployeeReport() {
+      const id = document.getElementById('employee-select').value;
+      const data = await apiRequest(`/reports/employee/${id}`);
+      const box = document.getElementById('employee-report');
+      const balRows = data.balances.map(b => `<tr><td>${b.type_name}</td><td>${b.days_entitled}</td><td>${b.days_used}</td><td>${b.days_entitled - b.days_used}</td></tr>`).join('');
+      const reqRows = data.requests.map(r => `<tr><td>${r.type_name}</td><td>${formatDate(r.start_date)}</td><td>${formatDate(r.end_date)}</td><td>${r.days_requested}</td><td><span class="badge ${r.status}">${statusLabel(r.status)}</span></td></tr>`).join('');
+      box.innerHTML = `
+        <h3 style="margin-bottom:2px;">${data.employee.full_name}</h3>
+        <p class="muted" style="margin-top:0;">${data.employee.staff_id} · ${data.employee.department_name || data.employee.faculty_name || ''}</p>
+        <div class="grid grid-2">
+          <div>
+            <div class="stat-label">Leave Balances</div>
+            <table><thead><tr><th>Type</th><th>Entitled</th><th>Used</th><th>Left</th></tr></thead><tbody>${balRows || '<tr><td colspan="4" class="empty-state">None</td></tr>'}</tbody></table>
+          </div>
+          <div>
+            <div class="stat-label">Request History</div>
+            <table><thead><tr><th>Type</th><th>Start</th><th>End</th><th>Days</th><th>Status</th></tr></thead><tbody>${reqRows || '<tr><td colspan="5" class="empty-state">None</td></tr>'}</tbody></table>
+          </div>
+        </div>`;
+    }
+
+    async function exportCsv() {
+      const blob = await apiRequest('/reports/export/csv', { isBlob: true });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'leave_report.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      window.URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>

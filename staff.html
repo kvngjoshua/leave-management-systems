@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Staff Directory | FUO LMS</title>
+<script>document.documentElement.setAttribute('data-theme', (localStorage.getItem('lms-theme')||'light'));</script>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main">
+      <div class="topbar" id="topbar"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Staff ID</th><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Status</th></tr></thead>
+          <tbody id="staff-body"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/theme.js"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    const user = requireRole('hr');
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!user) return;
+      renderLayout({
+        pageTitle: 'Staff Directory',
+        activeNav: 'staff',
+        navItems: [
+          { key: 'dashboard', href: '/hr/dashboard.html', label: 'Pending Approvals', icon: '✅' },
+          { key: 'requests', href: '/hr/all-requests.html', label: 'All Leave Requests', icon: '📋' },
+          { key: 'reports', href: '/hr/reports.html', label: 'Leave Reports', icon: '📊' },
+          { key: 'staff', href: '/hr/staff.html', label: 'Staff Directory', icon: '👥' }
+        ]
+      });
+      const data = await apiRequest('/users');
+      document.getElementById('staff-body').innerHTML = data.users.map(u => `
+        <tr>
+          <td>${u.staff_id}</td><td>${u.full_name}</td><td>${u.email}</td>
+          <td style="text-transform:uppercase;">${u.role}</td>
+          <td>${u.department_name || u.faculty_name || '—'}</td>
+          <td>${u.is_active ? '<span class="badge approved">Active</span>' : '<span class="badge rejected">Inactive</span>'}</td>
+        </tr>`).join('');
+    });
+  </script>
+</body>
+</html>

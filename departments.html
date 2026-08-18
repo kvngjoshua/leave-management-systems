@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Departments & Faculties | FUO LMS</title>
+<script>document.documentElement.setAttribute('data-theme', (localStorage.getItem('lms-theme')||'light'));</script>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main">
+      <div class="topbar" id="topbar"></div>
+
+      <div class="grid grid-2">
+        <div>
+          <div class="section-title flex-between">
+            <span>Faculties</span>
+            <button class="btn btn-primary btn-sm" onclick="openFacultyModal()">+ Add Faculty</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Faculty</th><th>Dean</th></tr></thead>
+              <tbody id="faculties-body"><tr><td colspan="2" class="empty-state">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title flex-between">
+            <span>Departments</span>
+            <button class="btn btn-primary btn-sm" onclick="openDeptModal()">+ Add Department</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Department</th><th>Faculty</th><th>HOD</th></tr></thead>
+              <tbody id="depts-body"><tr><td colspan="3" class="empty-state">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="faculty-modal">
+    <div class="modal-box">
+      <h2>Add Faculty</h2>
+      <form id="faculty-form">
+        <label for="faculty_name">Faculty Name</label>
+        <input type="text" id="faculty_name" placeholder="e.g. Faculty of Engineering" required>
+        <div class="gap-8" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" onclick="document.getElementById('faculty-modal').classList.remove('open')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="dept-modal">
+    <div class="modal-box">
+      <h2>Add Department</h2>
+      <form id="dept-form">
+        <label for="department_name">Department Name</label>
+        <input type="text" id="department_name" placeholder="e.g. Software Engineering" required>
+        <label for="dept_faculty_id">Faculty</label>
+        <select id="dept_faculty_id" required></select>
+        <div class="gap-8" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" onclick="document.getElementById('dept-modal').classList.remove('open')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/theme.js"></script>
+  <script src="../js/layout.js"></script>
+  <script>
+    const user = requireRole('admin');
+    const ADMIN_NAV = [
+      { key: 'dashboard', href: '/admin/dashboard.html', label: 'Dashboard', icon: '🏠' },
+      { key: 'users', href: '/admin/users.html', label: 'Manage Users', icon: '👤' },
+      { key: 'departments', href: '/admin/departments.html', label: 'Departments & Faculties', icon: '🏢' }
+    ];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!user) return;
+      renderLayout({ pageTitle: 'Departments & Faculties', activeNav: 'departments', navItems: ADMIN_NAV });
+      loadAll();
+      document.getElementById('faculty-form').addEventListener('submit', submitFaculty);
+      document.getElementById('dept-form').addEventListener('submit', submitDept);
+    });
+
+    async function loadAll() {
+      const facs = await apiRequest('/departments/faculties');
+      document.getElementById('faculties-body').innerHTML = facs.faculties.length
+        ? facs.faculties.map(f => `<tr><td>${f.faculty_name}</td><td>${f.dean_name || '<span class="muted">Unassigned</span>'}</td></tr>`).join('')
+        : `<tr><td colspan="2" class="empty-state">No faculties yet.</td></tr>`;
+      document.getElementById('dept_faculty_id').innerHTML = facs.faculties.map(f => `<option value="${f.faculty_id}">${f.faculty_name}</option>`).join('');
+
+      const depts = await apiRequest('/departments');
+      document.getElementById('depts-body').innerHTML = depts.departments.length
+        ? depts.departments.map(d => `<tr><td>${d.department_name}</td><td>${d.faculty_name}</td><td>${d.hod_name || '<span class="muted">Unassigned</span>'}</td></tr>`).join('')
+        : `<tr><td colspan="3" class="empty-state">No departments yet.</td></tr>`;
+    }
+
+    function openFacultyModal() { document.getElementById('faculty-modal').classList.add('open'); }
+    function openDeptModal() { document.getElementById('dept-modal').classList.add('open'); }
+
+    async function submitFaculty(e) {
+      e.preventDefault();
+      try {
+        await apiRequest('/departments/faculties', { method: 'POST', body: { faculty_name: document.getElementById('faculty_name').value } });
+        showToast('Faculty created.');
+        document.getElementById('faculty-modal').classList.remove('open');
+        document.getElementById('faculty-form').reset();
+        loadAll();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function submitDept(e) {
+      e.preventDefault();
+      try {
+        await apiRequest('/departments', {
+          method: 'POST',
+          body: {
+            department_name: document.getElementById('department_name').value,
+            faculty_id: document.getElementById('dept_faculty_id').value
+          }
+        });
+        showToast('Department created.');
+        document.getElementById('dept-modal').classList.remove('open');
+        document.getElementById('dept-form').reset();
+        loadAll();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+  </script>
+</body>
+</html>

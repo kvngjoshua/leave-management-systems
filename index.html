@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login | FUO Leave Management System</title>
+<script>document.documentElement.setAttribute('data-theme', (localStorage.getItem('lms-theme')||'light'));</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <button class="theme-toggle login-theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
+    <div class="login-card">
+      <h1>Federal University Otuoke</h1>
+      <div class="subtitle">Employee Leave Management System</div>
+
+      <div class="error-box" id="error-box"></div>
+
+      <form id="login-form">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" placeholder="you@fuotuoke.edu.ng" required>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="••••••••" required>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;" id="login-btn">Sign In</button>
+      </form>
+
+      <div class="hint-box">
+        Forgot your password? Contact your System Administrator to have it reset.
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/theme.js"></script>
+  <script>
+    // If already logged in, go straight to the right dashboard
+    const existing = getUser();
+    if (existing && getToken()) {
+      window.location.href = `/${existing.role}/dashboard.html`;
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorBox = document.getElementById('error-box');
+      const btn = document.getElementById('login-btn');
+      errorBox.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+
+      try {
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        const data = await apiRequest('/auth/login', { method: 'POST', body: { email, password } });
+        saveSession(data.token, data.user);
+        window.location.href = `/${data.user.role}/dashboard.html`;
+      } catch (err) {
+        errorBox.textContent = err.message || 'Login failed. Please check your credentials.';
+        errorBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    });
+  </script>
+</body>
+</html>

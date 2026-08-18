@@ -1,0 +1,25 @@
+{
+  "name": "fuotuoke-leave-management-system",
+  "version": "1.0.0",
+  "description": "Full-stack employee leave management system for Federal University Otuoke.",
+  "private": true,
+  "main": "backend/server.js",
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "start": "npm --prefix backend start",
+    "dev": "npm --prefix backend run dev",
+    "seed:hash": "npm --prefix backend run seed:hash"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "leave-management",
+    "employee-management",
+    "express",
+    "mysql"
+  ],
+  "license": "UNLICENSED"
+}
